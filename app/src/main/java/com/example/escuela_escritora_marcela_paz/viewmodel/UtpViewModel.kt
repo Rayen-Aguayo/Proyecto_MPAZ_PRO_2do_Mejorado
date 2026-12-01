@@ -8,6 +8,7 @@ import com.example.escuela_escritora_marcela_paz.data.local.AppDatabase
 import com.example.escuela_escritora_marcela_paz.entity.Pregunta
 import com.example.escuela_escritora_marcela_paz.entity.Unidad
 import com.example.escuela_escritora_marcela_paz.repository.UnidadRepository
+import com.example.escuela_escritora_marcela_paz.session.SesionDataStore
 import com.example.escuela_escritora_marcela_paz.util.EstadoUnidad
 import com.example.escuela_escritora_marcela_paz.util.Imagenes
 import com.example.escuela_escritora_marcela_paz.util.Validadores
@@ -70,14 +71,32 @@ data class PreguntaErrores(
 /** ViewModel del perfil UTP: unidades, preguntas y cambios de estado. */
 class UtpViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repositorio = AppDatabase.getInstance(application).let {
-        UnidadRepository(it.unidadDao(), it.preguntaDao())
-    }
+    private val db = AppDatabase.getInstance(application)
+    private val sesion = SesionDataStore(application)
+    private val repositorio = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
 
     val unidades: StateFlow<List<Unidad>> = repositorio.todas
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun preguntas(unidadId: Int): Flow<List<Pregunta>> = repositorio.preguntasDe(unidadId)
+    init {
+        sincronizar()
+    }
+
+    fun sincronizar() {
+        viewModelScope.launch {
+            val error = repositorio.sincronizarUnidades()
+            if (error != null) {
+                _mensaje.value = error
+            }
+        }
+    }
+
+    fun preguntas(unidadId: Int): Flow<List<Pregunta>> {
+        viewModelScope.launch {
+            repositorio.sincronizarPreguntas(unidadId)
+        }
+        return repositorio.preguntasDe(unidadId)
+    }
 
     // ---------- Formulario de unidad ----------
     private val _formulario = MutableStateFlow(UnidadForm())

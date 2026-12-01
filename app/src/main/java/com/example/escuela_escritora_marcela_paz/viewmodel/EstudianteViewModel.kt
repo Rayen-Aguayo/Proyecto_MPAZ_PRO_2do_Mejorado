@@ -14,6 +14,7 @@ import com.example.escuela_escritora_marcela_paz.repository.AprendizajeRepositor
 import com.example.escuela_escritora_marcela_paz.repository.ItemRevision
 import com.example.escuela_escritora_marcela_paz.repository.ResultadoPrueba
 import com.example.escuela_escritora_marcela_paz.repository.UnidadRepository
+import com.example.escuela_escritora_marcela_paz.session.SesionDataStore
 import com.example.escuela_escritora_marcela_paz.util.Calificacion
 import com.example.escuela_escritora_marcela_paz.util.Notificaciones
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,13 +35,17 @@ import kotlinx.coroutines.launch
 class EstudianteViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = AppDatabase.getInstance(application)
-    private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao())
+    private val sesion = SesionDataStore(application)
+    private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
     private val repo = AprendizajeRepository(db)
 
     private val _usuario = MutableStateFlow<Usuario?>(null)
 
     fun iniciar(usuario: Usuario) {
         _usuario.value = usuario
+        viewModelScope.launch {
+            unidadRepo.sincronizarUnidades()
+        }
     }
 
     /** Asignaciones vigentes del curso del estudiante, con su unidad autorizada. */
@@ -57,7 +62,12 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
         .map { lista -> lista.associate { it.asignacionId to it.total } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    fun preguntas(unidadId: Int): Flow<List<Pregunta>> = unidadRepo.preguntasDe(unidadId)
+    fun preguntas(unidadId: Int): Flow<List<Pregunta>> {
+        viewModelScope.launch {
+            unidadRepo.sincronizarPreguntas(unidadId)
+        }
+        return unidadRepo.preguntasDe(unidadId)
+    }
 
     // ---------- Desafíos ----------
     fun avance(unidadId: Int): Flow<List<AvanceDesafio>> = _usuario.flatMapLatest { u ->

@@ -2,6 +2,7 @@ package com.example.escuela_escritora_marcela_paz.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.escuela_escritora_marcela_paz.entity.Unidad
@@ -9,8 +10,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UnidadDao {
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertar(unidad: Unidad): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertarTodas(unidades: List<Unidad>)
 
     @Update
     suspend fun actualizar(unidad: Unidad)
@@ -27,4 +31,10 @@ interface UnidadDao {
 
     @Query("UPDATE unidades SET estado = :estado WHERE id = :id")
     suspend fun cambiarEstado(id: Int, estado: String)
+
+    @Query("DELETE FROM unidades")
+    suspend fun eliminarTodas()
+
+    @Query("DELETE FROM unidades WHERE id = :id")
+    suspend fun eliminarPorId(id: Int)
 }

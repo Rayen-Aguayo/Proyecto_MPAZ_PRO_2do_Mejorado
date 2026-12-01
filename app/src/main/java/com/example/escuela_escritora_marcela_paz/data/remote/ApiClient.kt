@@ -7,7 +7,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object ApiConfig {
     /**
-     * Dirección del api-gateway.
+     * Dirección del api-gateway (puerto 9090).
      * - Emulador de Android Studio: 10.0.2.2 es el localhost del PC.
      * - Celular físico: cambia por la IP de tu PC en la red WiFi, por ejemplo "http://192.168.1.50:9090/".
      */
@@ -32,4 +32,5 @@ object ApiClient {
     }
 
     val authApi: AuthApi by lazy { retrofit.create(AuthApi::class.java) }
+    val unidadApi: UnidadApi by lazy { retrofit.create(UnidadApi::class.java) }
 }

@@ -13,6 +13,7 @@ import com.example.escuela_escritora_marcela_paz.entity.Unidad
 import com.example.escuela_escritora_marcela_paz.repository.AprendizajeRepository
 import com.example.escuela_escritora_marcela_paz.repository.ItemRevision
 import com.example.escuela_escritora_marcela_paz.repository.UnidadRepository
+import com.example.escuela_escritora_marcela_paz.session.SesionDataStore
 import com.example.escuela_escritora_marcela_paz.util.Validadores
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,13 +42,21 @@ data class AsignacionErrores(
 class DocenteViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = AppDatabase.getInstance(application)
-    private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao())
+    private val sesion = SesionDataStore(application)
+    private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
     private val repo = AprendizajeRepository(db)
 
     private val _docenteId = MutableStateFlow<Int?>(null)
 
     fun iniciar(docenteId: Int) {
         _docenteId.value = docenteId
+        sincronizarUnidades()
+    }
+
+    fun sincronizarUnidades() {
+        viewModelScope.launch {
+            unidadRepo.sincronizarUnidades()
+        }
     }
 
     /** Solo las unidades que la UTP autorizó. */
