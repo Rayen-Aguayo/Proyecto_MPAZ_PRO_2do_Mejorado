@@ -61,7 +61,7 @@ fun DocenteHomeScreen(
     Scaffold(
         topBar = {
             Column {
-                Cabecera("Panel docente", onSalir = { authVm.cerrarSesion() })
+                Cabecera("Docente: ${usuario?.nombre ?: ""}", onSalir = { authVm.cerrarSesion() })
                 TabRow(selectedTabIndex = pestana) {
                     titulos.forEachIndexed { i, titulo ->
                         Tab(
