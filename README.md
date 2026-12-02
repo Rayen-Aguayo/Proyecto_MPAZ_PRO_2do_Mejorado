@@ -146,19 +146,15 @@ Se crean solas al abrir la app. Funcionan **sin backend** y guardan todo solo en
 Todas las peticiones van al **gateway**: `http://localhost:9090`.
 Cursos válidos en la app: `2° Básico A` y `2° Básico B` (con el signo ° y tilde; deben escribirse **exactamente igual**).
 
-### Resumen rápido: cómo obtener el token
+### ¿Qué es el token? (explicado simple)
 
-1. `POST http://localhost:9090/auth/login` (sin token), Body → raw → JSON: `{"username":"utp1","password":"1234"}`
-2. En la respuesta, copiar el valor del campo `token` (sin comillas).
-3. En la siguiente petición: pestaña **Authorization → Bearer Token** y pegar el token.
-4. Repetir el login con cada rol (`utp1`, `doc1`, `est2`): cada uno tiene su propio token.
+Piensa en una **pulsera de entrada a un evento**:
 
-### ¿Cómo funciona el token?
+1. Haces **login** (usuario y clave) y el servidor te entrega una pulsera: el **token JWT**.
+2. En cada petición siguiente muestras la pulsera. Sin ella, el servidor responde **401**.
+3. Cada rol tiene una pulsera distinta: la del estudiante no abre las puertas de UTP (responde **403**).
 
-1. El **registro** (`/auth/register`) y el **login** (`/auth/login`) **no piden token**.
-2. El **login** devuelve el token JWT en el campo `token`.
-3. Todas las demás peticiones exigen el token en la cabecera `Authorization: Bearer <token>`.
-4. Cada rol tiene su propio token y solo sirve para lo que ese rol permite.
+El **registro** (`/auth/register`) y el **login** (`/auth/login`) son las únicas rutas que **no piden** token.
 
 | Ruta | Quién puede |
 |---|---|
@@ -170,13 +166,24 @@ Cursos válidos en la app: `2° Básico A` y `2° Básico B` (con el signo ° y 
 | `/desafios/**`, `/pruebas/**` | Solo **ESTUDIANTE** |
 | `POST /observaciones` | Solo **DOCENTE** |
 
+### Dos formas de usar el token en Postman
+
+**Forma A: manual (más simple, sirve siempre)**
+
+1. `POST http://localhost:9090/auth/login`, pestaña **Body → raw → JSON**: `{"username":"utp1","password":"1234"}`
+2. Enviar con **Send** y copiar el valor del campo `token` de la respuesta (sin comillas).
+3. En la siguiente petición: pestaña **Authorization → Bearer Token** y pegar el token.
+4. Repetir el login con cada rol (`utp1`, `doc1`, `est2`): cada uno tiene su propio token.
+
+**Forma B: automática (más cómoda, con un script)**
+
+Es lo mismo que la forma A, pero Postman **guarda el token solo** en una variable y tú escribes `{{tokenUTP}}` en vez de pegar el token largo cada vez. Se explica en el [Paso 2](#paso-2-login-y-token-sin-token).
+
 ### Preparar Postman (una sola vez)
-1. Crear un **Environment** llamado `MPAZ` con la variable `base` = `http://localhost:9090` y seleccionarlo.
-2. En cada petición de login, pegar en la pestaña **Tests** el script indicado (guarda el token solo).
+1. Crear un **Environment** llamado `MPAZ` con la variable `base` = `http://localhost:9090` y **seleccionarlo** (arriba a la derecha). Sin un Environment seleccionado, el script de la forma B no guarda nada.
+2. Si usas la forma B, pegar el script de cada rol en la pestaña **Tests** de su petición de login (ver Paso 2).
 3. En las demás peticiones: pestaña **Authorization → Bearer Token** y escribir la variable
    (`{{tokenUTP}}`, `{{tokenDOC}}` o `{{tokenEST}}`).
-
-> Sin variables también sirve: copiar el `token` de la respuesta del login y pegarlo en *Authorization → Bearer Token*.
 
 ### Paso 1. Registrar los usuarios (sin token)
 `POST {{base}}/auth/register` · Body → raw → JSON. Una petición por usuario:
@@ -212,19 +219,46 @@ Respuesta de ejemplo:
 }
 ```
 
-Script para la pestaña **Tests** (uno por rol):
+#### Forma B: guardar el token automáticamente (opcional)
+
+**¿Para qué sirve?** El login devuelve el token, pero es larguísimo. Este script lo toma de la respuesta y lo guarda en una "cajita" con nombre (una variable del Environment). Después, en vez de copiar y pegar el token, escribes `{{tokenUTP}}` y Postman lo reemplaza.
+
+**¿Dónde se pega?** En la **misma petición de login**, pero en la pestaña **Tests** (no en *Body* ni en *Pre-request Script*):
+
+| Pestaña | Para qué es | ¿Aquí va el script? |
+|---|---|---|
+| **Body** | Lo que **envías** (usuario y clave) | No |
+| **Pre-request Script** | Se ejecuta **antes** de enviar | No |
+| **Tests** | Se ejecuta **después** de recibir la respuesta | **Sí** |
+
+**Qué pegar** (solo la parte del rol de esa petición, no las tres):
+
 ```javascript
-// UTP
+// Login de UTP  ->  guarda el token en la variable tokenUTP
 pm.environment.set("tokenUTP", pm.response.json().token);
-
-// DOCENTE
+```
+```javascript
+// Login de DOCENTE  ->  guarda el token en la variable tokenDOC
 pm.environment.set("tokenDOC", pm.response.json().token);
-
-// ESTUDIANTE (guarda también su id)
+```
+```javascript
+// Login de ESTUDIANTE  ->  guarda el token y también su id
 const r = pm.response.json();
 pm.environment.set("tokenEST", r.token);
 pm.environment.set("idEST", r.id);
 ```
+
+**Qué significa cada parte:**
+
+| Código | Significado |
+|---|---|
+| `pm.response.json()` | Lee la respuesta del servidor como JSON (lo que ves abajo en Postman) |
+| `.token` | Toma solo el campo `token` de esa respuesta |
+| `pm.environment.set("tokenUTP", ...)` | Lo guarda en la variable `tokenUTP` del Environment |
+
+**Cómo comprobar que funcionó:** envía el login y haz clic en el **ojito** (junto al selector de Environment). Debe aparecer `tokenUTP` con su valor. Luego, en *Authorization → Bearer Token*, escribe `{{tokenUTP}}`.
+
+> **No es parte de la app ni del backend.** Es solo una comodidad para probar. Si no lo usas, todo funciona igual copiando el token a mano (forma A).
 
 ### Paso 3. UTP crea la unidad (token UTP)
 `POST {{base}}/unidades` · Authorization: `{{tokenUTP}}`
@@ -490,4 +524,5 @@ ui/
 ### Herramientas
 Kotlin · Jetpack Compose · Material 3 · Room · DataStore · Navigation Compose · Retrofit · OkHttp · MockWebServer ·
 Docker · Spring (microservicios) · MySQL · Postman · GitHub · GitHub Actions · Trello
+
 
