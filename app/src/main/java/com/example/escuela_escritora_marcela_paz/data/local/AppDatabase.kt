@@ -29,7 +29,7 @@ import com.example.escuela_escritora_marcela_paz.entity.Usuario
         Unidad::class, Pregunta::class, Asignacion::class, Observacion::class,
         IntentoPrueba::class, RespuestaPrueba::class, AvanceDesafio::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

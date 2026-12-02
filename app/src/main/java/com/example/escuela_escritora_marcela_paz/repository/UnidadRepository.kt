@@ -60,9 +60,7 @@ class UnidadRepository(
         val bearer = bearerHeader() ?: return "Sesión sin token JWT."
         return try {
             val remotas = ApiClient.unidadApi.listarPreguntas(bearer, unidadId.toLong())
-            remotas.forEach { dto ->
-                preguntaDao.insertar(dto.toEntity())
-            }
+            preguntaDao.guardarTodas(remotas.map { it.toEntity() })
             null
         } catch (e: Exception) {
             "Error al sincronizar preguntas: ${e.localizedMessage ?: "Error de red"}"

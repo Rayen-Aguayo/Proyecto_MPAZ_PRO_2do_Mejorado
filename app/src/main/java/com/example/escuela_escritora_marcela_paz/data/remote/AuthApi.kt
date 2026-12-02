@@ -1,7 +1,10 @@
 package com.example.escuela_escritora_marcela_paz.data.remote
 
 import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Query
 
 data class LoginRequest(val username: String, val password: String)
 
@@ -40,4 +43,11 @@ interface AuthApi {
 
     @POST("auth/register")
     suspend fun registrar(@Body request: RegistroRequest): UsuarioResponse
+
+    /** Solo DOCENTE y UTP: estudiantes registrados, opcionalmente de un curso. */
+    @GET("auth/estudiantes")
+    suspend fun estudiantes(
+        @Header("Authorization") bearer: String,
+        @Query("curso") curso: String? = null
+    ): List<UsuarioResponse>
 }

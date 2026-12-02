@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.escuela_escritora_marcela_paz.ui.components.Cabecera
 import com.example.escuela_escritora_marcela_paz.ui.components.SolicitarPermisoNotificaciones
+import com.example.escuela_escritora_marcela_paz.ui.components.TarjetaClima
 import com.example.escuela_escritora_marcela_paz.ui.theme.ColoresAsignatura
 import com.example.escuela_escritora_marcela_paz.util.Fechas
 import com.example.escuela_escritora_marcela_paz.viewmodel.AuthViewModel
@@ -39,6 +40,8 @@ fun EstudianteHomeScreen(
     val usuario by authVm.usuario.collectAsState()
     val asignaciones by estVm.asignaciones.collectAsState()
     val conteos by estVm.conteos.collectAsState()
+    val clima by estVm.clima.collectAsState()
+    val errorSync by estVm.errorSync.collectAsState()
 
     LaunchedEffect(usuario) { usuario?.let { estVm.iniciar(it) } }
 
@@ -58,6 +61,16 @@ fun EstudianteHomeScreen(
                 fontWeight = FontWeight.Bold
             )
             usuario?.curso?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+
+            TarjetaClima(estado = clima, onReintentar = { estVm.cargarClima() })
+
+            errorSync?.let {
+                Text(
+                    "Mostrando datos guardados: $it",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
 
             when {
                 usuario?.curso == null -> Text(

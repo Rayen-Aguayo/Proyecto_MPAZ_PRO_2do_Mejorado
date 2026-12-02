@@ -11,6 +11,8 @@ import com.example.escuela_escritora_marcela_paz.entity.IntentoPrueba
 import com.example.escuela_escritora_marcela_paz.entity.Pregunta
 import com.example.escuela_escritora_marcela_paz.entity.Usuario
 import com.example.escuela_escritora_marcela_paz.repository.AprendizajeRepository
+import com.example.escuela_escritora_marcela_paz.repository.ClimaRepository
+import com.example.escuela_escritora_marcela_paz.repository.EstadoClima
 import com.example.escuela_escritora_marcela_paz.repository.ItemRevision
 import com.example.escuela_escritora_marcela_paz.repository.ResultadoPrueba
 import com.example.escuela_escritora_marcela_paz.repository.UnidadRepository
@@ -37,14 +39,40 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
     private val db = AppDatabase.getInstance(application)
     private val sesion = SesionDataStore(application)
     private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
-    private val repo = AprendizajeRepository(db)
+    private val repo = AprendizajeRepository(db, sesion)
+    private val climaRepo = ClimaRepository()
 
     private val _usuario = MutableStateFlow<Usuario?>(null)
 
+    /** Mensaje si falló la última sincronización con los microservicios (null si todo bien). */
+    private val _errorSync = MutableStateFlow<String?>(null)
+    val errorSync: StateFlow<String?> = _errorSync.asStateFlow()
+
+    /** Clima de San Bernardo, desde la API externa (Open-Meteo). */
+    private val _clima = MutableStateFlow<EstadoClima>(EstadoClima.Cargando)
+    val clima: StateFlow<EstadoClima> = _clima.asStateFlow()
+
     fun iniciar(usuario: Usuario) {
         _usuario.value = usuario
+        sincronizar(usuario)
+        cargarClima()
+    }
+
+    fun cargarClima() {
         viewModelScope.launch {
-            unidadRepo.sincronizarUnidades()
+            _clima.value = EstadoClima.Cargando
+            _clima.value = climaRepo.actual()
+        }
+    }
+
+    /** Unidades -> asignaciones del curso -> intentos y desafíos completados. */
+    private fun sincronizar(usuario: Usuario) {
+        viewModelScope.launch {
+            val e1 = unidadRepo.sincronizarUnidades()
+            val e2 = repo.sincronizarAsignaciones(esDocente = false)
+            val curso = usuario.curso
+            val e3 = if (curso != null) repo.sincronizarProgreso(usuario.id, curso) else null
+            _errorSync.value = e1 ?: e2 ?: e3
         }
     }
 
@@ -77,6 +105,17 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
     fun marcarDesafio(pregunta: Pregunta) {
         val u = _usuario.value ?: return
         viewModelScope.launch { repo.marcarDesafio(u.id, pregunta) }
+    }
+
+    /**
+     * Envía la alternativa elegida al servidor, que dice si es correcta.
+     * alTerminar recibe true/false si se corrigió, o null si no hubo conexión.
+     */
+    fun resolverDesafio(pregunta: Pregunta, elegida: Int, alTerminar: (Boolean?) -> Unit) {
+        val u = _usuario.value ?: return
+        viewModelScope.launch {
+            alTerminar(repo.resolverDesafio(u.id, pregunta, elegida).getOrNull())
+        }
     }
 
     // ---------- Prueba final ----------

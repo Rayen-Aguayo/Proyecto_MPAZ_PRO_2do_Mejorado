@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.example.escuela_escritora_marcela_paz.entity.AvanceEstudiante
 import com.example.escuela_escritora_marcela_paz.entity.ConteoPrueba
 import com.example.escuela_escritora_marcela_paz.entity.IntentoPrueba
@@ -25,6 +26,22 @@ abstract class IntentoPruebaDao {
         val id = insertarIntento(intento)
         insertarRespuestas(respuestas.map { it.copy(intentoId = id.toInt()) })
         return id
+    }
+
+    @Upsert
+    abstract suspend fun guardarIntento(intento: IntentoPrueba)
+
+    @Query("DELETE FROM respuestas_prueba WHERE intentoId = :intentoId")
+    abstract suspend fun borrarRespuestas(intentoId: Int)
+
+    /** Guarda un intento que viene del servidor (con su id) y reemplaza sus respuestas. */
+    @Transaction
+    open suspend fun guardarDelServidor(intento: IntentoPrueba, respuestas: List<RespuestaPrueba>) {
+        guardarIntento(intento)
+        if (respuestas.isNotEmpty()) {
+            borrarRespuestas(intento.id)
+            insertarRespuestas(respuestas)
+        }
     }
 
     @Query("SELECT COUNT(*) FROM intentos_prueba WHERE asignacionId = :asignacionId AND estudianteId = :estudianteId")

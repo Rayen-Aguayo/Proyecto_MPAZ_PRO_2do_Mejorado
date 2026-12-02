@@ -43,7 +43,9 @@ data class RespuestaPrueba(
     val intentoId: Int,
     val preguntaId: Int,
     val elegida: Int,
-    val correcta: Boolean
+    val correcta: Boolean,
+    /** Alternativa buena según el servidor (0 = A ... 3 = D); null si no se conoce. */
+    val respuestaCorrecta: Int? = null
 )
 
 /** Desafío de práctica ya resuelto por un estudiante (confirmación de avance). */

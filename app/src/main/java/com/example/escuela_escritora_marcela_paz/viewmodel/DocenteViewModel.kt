@@ -44,19 +44,38 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
     private val db = AppDatabase.getInstance(application)
     private val sesion = SesionDataStore(application)
     private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
-    private val repo = AprendizajeRepository(db)
+    private val repo = AprendizajeRepository(db, sesion)
 
     private val _docenteId = MutableStateFlow<Int?>(null)
 
+    /** Mensaje si falló la última sincronización con los microservicios (null si todo bien). */
+    private val _errorSync = MutableStateFlow<String?>(null)
+    val errorSync: StateFlow<String?> = _errorSync.asStateFlow()
+
     fun iniciar(docenteId: Int) {
         _docenteId.value = docenteId
-        sincronizarUnidades()
+        sincronizarTodo(docenteId)
     }
 
     fun sincronizarUnidades() {
         viewModelScope.launch {
             unidadRepo.sincronizarUnidades()
         }
+    }
+
+    /** Unidades -> asignaciones -> estudiantes e intentos de cada curso. */
+    private fun sincronizarTodo(docenteId: Int) {
+        viewModelScope.launch {
+            val e1 = unidadRepo.sincronizarUnidades()
+            val e2 = repo.sincronizarAsignaciones(esDocente = true)
+            val e3 = repo.sincronizarInformes(docenteId)
+            _errorSync.value = e1 ?: e2 ?: e3
+        }
+    }
+
+    /** Para un botón o gesto de "actualizar". */
+    fun actualizar() {
+        _docenteId.value?.let { sincronizarTodo(it) }
     }
 
     /** Solo las unidades que la UTP autorizó. */
@@ -146,8 +165,10 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
     suspend fun revision(unidadId: Int, intentoId: Int): List<ItemRevision> =
         repo.revision(unidadId, intentoId)
 
-    fun observaciones(estudianteId: Int, unidadId: Int): Flow<List<Observacion>> =
-        repo.observaciones(estudianteId, unidadId)
+    fun observaciones(estudianteId: Int, unidadId: Int): Flow<List<Observacion>> {
+        viewModelScope.launch { repo.sincronizarObservaciones(estudianteId, unidadId) }
+        return repo.observaciones(estudianteId, unidadId)
+    }
 
     private val _nombreEstudiante = MutableStateFlow("")
     val nombreEstudiante: StateFlow<String> = _nombreEstudiante.asStateFlow()

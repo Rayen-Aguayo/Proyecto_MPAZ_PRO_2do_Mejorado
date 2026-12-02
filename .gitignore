@@ -20,3 +20,8 @@ local.properties
 .idea/
 
 build/
+
+# Firma del APK: nunca subir la llave ni sus claves
+keystore.properties
+*.jks
+*.keystore

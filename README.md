@@ -70,7 +70,7 @@ Se crean solas la primera vez que se abre la app. También se pueden registrar u
 
 - Registro e inicio de sesión con 3 perfiles. La clave se guarda **cifrada (PBKDF2 + sal)** en la base de datos local (Room).
 - La sesión se recuerda con **DataStore**.
-- Solo se usan **datos ficticios**; todo se guarda en el teléfono.
+- Solo se usan **datos ficticios**. Con sesión en el servidor, los datos viajan al backend (JWT) y Room queda como caché; con las cuentas de prueba sin conexión, todo se guarda solo en el teléfono.
 
 ## Validaciones y animaciones
 
@@ -91,6 +91,7 @@ Se crean solas la primera vez que se abre la app. También se pueden registrar u
 ```
 data/
   local/            AppDatabase (Room) y dao/ con los DAOs
+  remote/           Retrofit: AuthApi, UnidadApi, AsignacionApi, EvaluacionApi, ClimaApi
 entity/             Usuario, Unidad, Pregunta, Asignacion, IntentoPrueba, Observacion, ...
 repository/         UsuarioRepository, UnidadRepository, AprendizajeRepository
 session/            SesionDataStore (DataStore)
@@ -127,9 +128,77 @@ ui/
 
 > Si cambias las tablas de la base de datos, desinstala la app del emulador para que se cree de nuevo.
 
+## Integración con los microservicios
+
+La app habla siempre con el **api-gateway (puerto 9090)** del repositorio MPAZ-Backend usando Retrofit y el token JWT del login.
+
+| Pantalla / acción | Endpoint | Cliente en la app |
+|---|---|---|
+| Login y registro | `POST /auth/login`, `/auth/register` | `AuthApi` |
+| UTP: crear, editar, cambiar estado, preguntas | `/unidades/**` | `UnidadApi` |
+| Docente: asignar una unidad a un curso | `POST /asignaciones` | `AsignacionApi` |
+| Docente y estudiante: ver asignaciones | `GET /asignaciones/docente`, `/asignaciones/mias` | `AsignacionApi` |
+| Estudiante: resolver un desafío (lo corrige el servidor) | `POST /desafios/{id}/resolver` | `EvaluacionApi` |
+| Estudiante: rendir la prueba final | `POST /pruebas/{asignacionId}/intentos` | `EvaluacionApi` |
+| Estudiante: mis intentos y avance | `GET /pruebas/{id}/mis-intentos`, `/desafios/unidad/{id}/avance` | `EvaluacionApi` |
+| Docente: informe de un estudiante | `GET /informes/estudiante/{id}/unidad/{id}` | `EvaluacionApi` |
+| Docente: observaciones | `POST` y `GET /observaciones` | `EvaluacionApi` |
+| Docente: lista de estudiantes del curso | `GET /auth/estudiantes?curso=` | `AuthApi` |
+
+Los repositorios envían y reciben datos del servidor y guardan una copia en Room, así las pantallas (que observan `Flow`) se actualizan solas.
+El estudiante **no recibe la respuesta correcta**: la corrección de desafíos y de la prueba final la hace el backend.
+
+**Dirección del backend:** por defecto `http://10.0.2.2:9090/` (emulador). Para un celular físico agrega en `gradle.properties`:
+
+```
+gatewayUrl=http://192.168.1.50:9090/
+```
+
+## API externa (clima)
+
+La pantalla de inicio del estudiante muestra el **clima de San Bernardo** con un consejo para el recreo.
+Datos de [Open-Meteo](https://open-meteo.com) (gratis, sin clave): `GET https://api.open-meteo.com/v1/forecast`.
+Código: `data/remote/ClimaApi.kt`, `repository/ClimaRepository.kt`, `ui/components/TarjetaClima.kt`.
+Maneja carga, éxito y error (con botón *Reintentar*).
+
+## Pruebas unitarias
+
+```
+./gradlew testDebugUnitTest
+```
+
+| Archivo | Qué valida |
+|---|---|
+| `CalificacionTest`, `ValidadoresTest` | Nota 1,0–7,0 y reglas de los formularios |
+| `FechasTest`, `CursosRolesTest` | Rangos de fechas, cursos y roles |
+| `ErroresRedTest` | Mensajes para errores HTTP 401/403/409/5xx y falta de conexión |
+| `DescripcionClimaTest` | Traducción de los códigos de clima y redondeo |
+| `ClimaRepositoryTest` | Repositorio del clima con una API falsa (éxito y error) |
+| `MapeadoresRemotosTest` | De DTO del servidor a entidades Room |
+| `ApiMicroserviciosTest` | Cada cliente Retrofit contra un servidor simulado (MockWebServer): ruta, token, cuerpo y respuesta |
+
+## APK firmado
+
+1. Crear la llave (una sola vez): `keytool -genkey -v -keystore mpaz-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mpaz`
+2. Copiar `keystore.properties.example` como `keystore.properties` y completar los datos (el `.gitignore` lo deja fuera de GitHub, igual que el `.jks`).
+3. En Android Studio: *Build > Generate Signed App Bundle / APK*, o por consola: `./gradlew assembleRelease`.
+4. El APK queda en `app/build/outputs/apk/release/app-release.apk`.
+
+## Trabajo colaborativo (GitHub y Trello)
+
+- **Repositorio:** PEGAR_ENLACE_DEL_REPOSITORIO
+- **Tablero Trello:** PEGAR_ENLACE_DEL_TABLERO (columnas: Por hacer, En curso, En revisión, Hecho)
+- Trabajamos con ramas por funcionalidad (`feat/...`) y pull requests hacia `main`; cada commit sigue el formato `feat:`, `fix:`, `test:` o `docs:`.
+- Las pruebas unitarias corren solas en cada push con GitHub Actions (`.github/workflows/pruebas.yml`).
+
+| Integrante | Responsabilidad |
+|---|---|
+| Armando Rosselot | Login y registro, perfil UTP, microservicio de unidades |
+| Rayén Aguayo | Perfil docente y estudiante, integración con asignaciones y evaluación, API externa |
+
 ## Herramientas
 
-Kotlin · Jetpack Compose · Material 3 · Room · DataStore · Navigation Compose · GitHub · Trello
+Kotlin · Jetpack Compose · Material 3 · Room · DataStore · Navigation Compose · Retrofit · OkHttp · MockWebServer · GitHub · GitHub Actions · Trello
 
 ## Flujo de trabajo en Git
 

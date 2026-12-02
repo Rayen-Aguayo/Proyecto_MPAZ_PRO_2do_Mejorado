@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.example.escuela_escritora_marcela_paz.entity.AvanceDesafio
 import com.example.escuela_escritora_marcela_paz.entity.Pregunta
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +13,10 @@ import kotlinx.coroutines.flow.Flow
 interface PreguntaDao {
     @Insert
     suspend fun insertar(pregunta: Pregunta): Long
+
+    /** Para sincronizar desde el servidor: inserta o actualiza sin fallar si la pregunta ya existe. */
+    @Upsert
+    suspend fun guardarTodas(preguntas: List<Pregunta>)
 
     @Query("DELETE FROM preguntas WHERE id = :id")
     suspend fun eliminar(id: Int)

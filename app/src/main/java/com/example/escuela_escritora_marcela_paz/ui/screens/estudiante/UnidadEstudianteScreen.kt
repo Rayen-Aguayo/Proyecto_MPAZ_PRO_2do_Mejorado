@@ -188,7 +188,7 @@ fun UnidadEstudianteScreen(
             DesafioDialog(
                 pregunta = p,
                 lector = lector,
-                onCorrecta = { estVm.marcarDesafio(p) },
+                onResponder = { elegida, alTerminar -> estVm.resolverDesafio(p, elegida, alTerminar) },
                 onCerrar = { desafioAbierto = null }
             )
         }
@@ -213,11 +213,12 @@ private fun TarjetaLectura(titulo: String, texto: String, lector: LectorVoz, fon
 private fun DesafioDialog(
     pregunta: Pregunta,
     lector: LectorVoz,
-    onCorrecta: () -> Unit,
+    onResponder: (Int, (Boolean?) -> Unit) -> Unit,
     onCerrar: () -> Unit
 ) {
     var elegida by remember { mutableStateOf(-1) }
     var resultado by remember { mutableStateOf<Boolean?>(null) }
+    var sinConexion by remember { mutableStateOf(false) }
 
     val lectura = buildString {
         append(pregunta.texto)
@@ -284,6 +285,14 @@ private fun DesafioDialog(
                         }
                     }
                 }
+
+                if (sinConexion) {
+                    Text(
+                        "No hay conexión con el servidor. Intenta de nuevo.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         },
         confirmButton = {
@@ -293,9 +302,10 @@ private fun DesafioDialog(
                 TextButton(
                     enabled = elegida >= 0,
                     onClick = {
-                        val ok = elegida == pregunta.correcta
-                        resultado = ok
-                        if (ok) onCorrecta()
+                        sinConexion = false
+                        onResponder(elegida) { ok ->
+                            if (ok == null) sinConexion = true else resultado = ok
+                        }
                     }
                 ) { Text("Responder") }
             }

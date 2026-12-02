@@ -104,6 +104,8 @@ fun PruebaFinalScreen(
                 }
                 r is ResultadoPrueba.SinIntentos ->
                     Text("Ya usaste todos tus intentos.", style = MaterialTheme.typography.titleMedium)
+                r is ResultadoPrueba.Error ->
+                    Text(r.mensaje, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium)
                 r is ResultadoPrueba.NoDisponible ->
                     Text(
                         "Esta prueba no está disponible en este momento.",
