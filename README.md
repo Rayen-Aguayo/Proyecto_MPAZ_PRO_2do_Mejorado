@@ -525,4 +525,3 @@ ui/
 Kotlin · Jetpack Compose · Material 3 · Room · DataStore · Navigation Compose · Retrofit · OkHttp · MockWebServer ·
 Docker · Spring (microservicios) · MySQL · Postman · GitHub · GitHub Actions · Trello
 
-
