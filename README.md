@@ -303,12 +303,37 @@ Tests: `pm.environment.set("idFinal", pm.response.json().id);`
 ### Paso 6. El docente asigna la unidad (token DOCENTE)
 `POST {{base}}/asignaciones` · Authorization: `{{tokenDOC}}`
 
-Pestaña **Pre-request Script** (calcula las fechas en milisegundos):
+El servidor no recibe las fechas como "01/12/2026": las recibe en **milisegundos** (un número grande). Hay dos formas de ponerlas.
+
+#### Forma 1: escribir los números directo en el Body
+
+Body → raw → JSON:
+```json
+{
+  "unidadId": {{idUnidad}},
+  "curso": "2° Básico A",
+  "fechaInicio": 1796083200000,
+  "fechaFin": 1827619200000,
+  "maxIntentos": 3,
+  "notificarCurso": true,
+  "permitirVerRespuestas": true
+}
+```
+En este ejemplo, `1796083200000` es el **01/12/2026** y `1827619200000` es el **01/12/2027**.
+
+Para sacar el número de otra fecha: abre la consola del navegador (F12 → *Console*) y escribe `new Date("2026-12-01").getTime()`. Te devuelve los milisegundos de esa fecha.
+
+> La fecha de inicio debe ser **igual o anterior a hoy** y la de fin **posterior a hoy**; si no, la alumna no verá la unidad todavía.
+
+#### Forma 2: calcular las fechas con un script (más cómodo)
+
+Es lo mismo, pero Postman calcula los números solo y no tienes que buscarlos. Pestaña **Pre-request Script** (calcula las fechas en milisegundos):
 ```javascript
 pm.environment.set("ini", Date.now() - 86400000);      // ayer
 pm.environment.set("fin", Date.now() + 31536000000);   // dentro de un año
 ```
-Body:
+
+Y en el Body se escriben las variables en vez de los números:
 ```json
 {
   "unidadId": {{idUnidad}},
@@ -320,12 +345,32 @@ Body:
   "permitirVerRespuestas": true
 }
 ```
-Tests: `pm.environment.set("idAsig", pm.response.json().id);`
+
+**¿Para qué sirve este script?** Calcula las dos fechas y las guarda en las variables `ini` y `fin`, que el Body usa como `{{ini}}` y `{{fin}}`.
+
+| Código | Significado |
+|---|---|
+| `Date.now()` | El momento actual, en milisegundos |
+| `86400000` | Los milisegundos de **un día** |
+| `31536000000` | Los milisegundos de **un año** (365 días) |
+| `pm.environment.set("ini", ...)` | Guarda el resultado en la variable `ini` |
+
+Resultado: la unidad queda disponible **desde ayer hasta dentro de un año**. Empieza "ayer" para que la alumna la vea hoy mismo.
+
+**¿Dónde se pega?** En **Pre-request Script**, porque tiene que correr **antes** de enviar (las fechas se necesitan para armar el Body). El script del token, en cambio, va en *Tests*, porque se usa después de recibir la respuesta.
+
+#### Después de enviar (con cualquiera de las dos formas)
+
+Pestaña **Tests**: `pm.environment.set("idAsig", pm.response.json().id);`
+
+**Cómo comprobar las fechas:** la respuesta debe traer `fechaInicio`, `fechaFin` y `"vigente": true`. Si `vigente` sale `false`, el rango no incluye el día de hoy.
 
 > Si el `curso` no es idéntico al del estudiante, este no verá la unidad.
 
 ### Paso 7. El estudiante trabaja (token ESTUDIANTE)
 Authorization: `{{tokenEST}}`
+
+Aquí hacemos lo mismo que haría la alumna en la app: ver su unidad, resolver el desafío y rendir la prueba. Se hacen **en este orden**, porque usan las variables que se guardaron en los pasos anteriores (`{{idDesafio}}`, `{{idFinal}}`, `{{idAsig}}`).
 
 | Acción | Petición | Body |
 |---|---|---|
@@ -334,17 +379,32 @@ Authorization: `{{tokenEST}}`
 | Rendir la prueba final | `POST {{base}}/pruebas/{{idAsig}}/intentos` | `{"respuestas":[{"preguntaId":{{idFinal}},"elegida":0}]}` |
 | Ver sus intentos | `GET {{base}}/pruebas/{{idAsig}}/mis-intentos` | — |
 
+**Qué hace cada una**
+- **Ver sus asignaciones:** el servidor lee el curso que viene dentro del token y devuelve las unidades asignadas a ese curso. Si sale una lista vacía, el `curso` del Paso 6 no es igual al de la alumna.
+- **Resolver el desafío:** `elegida` es la alternativa (0 = A, 1 = B, 2 = C, 3 = D). El servidor responde si fue correcta; el estudiante nunca recibe la respuesta buena. Con `1` (B) debe salir `"correcta": true`.
+- **Rendir la prueba final:** cada elemento de `respuestas` dice qué pregunta (`preguntaId`) y qué alternativa eligió (`elegida`). El servidor corrige y devuelve la nota y los intentos que le quedan.
+- **Ver sus intentos:** muestra cuántos intentos usó, su mejor nota y el detalle de cada intento.
+
 ### Paso 8. El docente revisa (token DOCENTE)
+Authorization: `{{tokenDOC}}`
+
+Ahora nos ponemos en el lugar del docente para ver cómo le fue a la alumna.
+
 | Acción | Petición |
 |---|---|
 | Informe de la asignación | `GET {{base}}/informes/asignacion/{{idAsig}}` |
 | Informe de un estudiante | `GET {{base}}/informes/estudiante/{{idEST}}/unidad/{{idUnidad}}` |
 | Rendimiento por OA | `GET {{base}}/rendimiento` |
 
+- **Informe de la asignación:** cada estudiante del curso con sus intentos y su mejor nota.
+- **Informe de un estudiante:** los intentos de esa alumna, con lo que respondió en cada pregunta.
+- **Rendimiento por OA:** el promedio de notas agrupado por objetivo de aprendizaje.
+
 Observación pedagógica: `POST {{base}}/observaciones`
 ```json
 {"estudianteId":{{idEST}},"unidadId":{{idUnidad}},"texto":"Buen trabajo en la unidad."}
 ```
+El docente deja un comentario sobre la alumna en esa unidad.
 
 ### Pruebas de seguridad (evidencia del indicador 3.1.2)
 | Petición | Resultado esperado |
@@ -524,4 +584,5 @@ ui/
 ### Herramientas
 Kotlin · Jetpack Compose · Material 3 · Room · DataStore · Navigation Compose · Retrofit · OkHttp · MockWebServer ·
 Docker · Spring (microservicios) · MySQL · Postman · GitHub · GitHub Actions · Trello
+
 
