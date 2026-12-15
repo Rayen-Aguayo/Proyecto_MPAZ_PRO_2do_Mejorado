@@ -14,12 +14,12 @@ con unidades interactivas para las 4 asignaturas del nivel.
 | Elemento | Ubicación |
 |---|---|
 | App móvil (código fuente) | Este repositorio, carpeta `app/` |
-| Microservicios (código fuente) | `<ENLACE-REPO-BACKEND>` |
+| Microservicios (código fuente) | `https://github.com/Rayen-Aguayo/MPAZ-Backend` |
 | APK firmado | `release/app-release.apk` |
 | Llave de firma (`.jks`) | `mpaz-release.jks` (raíz del repositorio) |
 | Configuración de firma | `keystore.properties` y `app/build.gradle.kts` |
 | Pruebas unitarias | `app/src/test/` |
-| Planificación (Trello) | `<ENLACE-TABLERO-TRELLO>` |
+| Planificación (Trello) | `https://trello.com/b/HcWwAr7r/trello-aplicaciones-moviles` |
 | Detalle de cambios de la entrega | `docs/CAMBIOS_EFT.md` |
 
 > El `.jks` y `keystore.properties` están incluidos en el repositorio porque la pauta del EFT lo exige.
