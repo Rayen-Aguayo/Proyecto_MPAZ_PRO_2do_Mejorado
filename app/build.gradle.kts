@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    id("jacoco")
+}
+
+jacoco {
+    toolVersion = "0.8.12"
 }
 
 // Dirección del api-gateway. Para un celular físico, en gradle.properties (o en la línea de comandos):
@@ -47,6 +52,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Genera el archivo .exec de cobertura al correr las pruebas unitarias
+            enableUnitTestCoverage = true
+        }
         release {
             if (keystoreProps.isNotEmpty()) {
                 signingConfig = signingConfigs.getByName("release")
@@ -104,10 +113,53 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("io.mockk:mockk:1.13.12")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// ---------------------------------------------------------------------------
+// Cobertura de las pruebas unitarias (Jacoco)
+//   ./gradlew jacocoTestReport      -> informe en app/build/reports/jacoco/jacocoTestReport/html/index.html
+//   ./gradlew verificarCobertura    -> falla si la lógica (viewmodel, repository, util) queda bajo 80 %
+// Se miden solo las capas de lógica; quedan fuera la interfaz (Compose), las entidades y el código generado.
+// ---------------------------------------------------------------------------
+val clasesDeLogica = fileTree("${layout.buildDirectory.get().asFile}/tmp/kotlin-classes/debug") {
+    include("**/viewmodel/**", "**/repository/**", "**/util/**")
+    exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/*ComposableSingletons*")
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    group = "verification"
+    description = "Informe de cobertura de las pruebas unitarias (viewmodel, repository y util)"
+    dependsOn("testDebugUnitTest")
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+    classDirectories.setFrom(clasesDeLogica)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(fileTree(layout.buildDirectory) { include("**/*.exec") })
+}
+
+tasks.register<JacocoCoverageVerification>("verificarCobertura") {
+    group = "verification"
+    description = "Falla si la cobertura de la lógica es menor a 80 %"
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(clasesDeLogica)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(fileTree(layout.buildDirectory) { include("**/*.exec") })
+    violationRules {
+        rule {
+            limit {
+                counter = "INSTRUCTION"
+                value = "COVEREDRATIO"
+                minimum = "0.80".toBigDecimal()
+            }
+        }
+    }
 }

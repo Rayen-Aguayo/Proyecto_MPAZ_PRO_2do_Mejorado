@@ -16,7 +16,8 @@ import androidx.compose.runtime.Composable
 fun Cabecera(
     titulo: String,
     onVolver: (() -> Unit)? = null,
-    onSalir: (() -> Unit)? = null
+    onSalir: (() -> Unit)? = null,
+    onPerfil: (() -> Unit)? = null
 ) {
     TopAppBar(
         title = { Text(titulo) },
@@ -28,6 +29,9 @@ fun Cabecera(
             }
         },
         actions = {
+            if (onPerfil != null) {
+                TextButton(onClick = onPerfil) { Text("Perfil") }
+            }
             if (onSalir != null) {
                 TextButton(onClick = onSalir) { Text("Salir") }
             }

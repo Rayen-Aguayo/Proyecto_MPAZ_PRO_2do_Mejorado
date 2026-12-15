@@ -1,9 +1,11 @@
 package com.example.escuela_escritora_marcela_paz.viewmodel
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.escuela_escritora_marcela_paz.data.local.AppDatabase
+import com.example.escuela_escritora_marcela_paz.data.local.dao.UsuarioDao
 import com.example.escuela_escritora_marcela_paz.entity.AsignacionConUnidad
 import com.example.escuela_escritora_marcela_paz.entity.AvanceEstudiante
 import com.example.escuela_escritora_marcela_paz.entity.IntentoPrueba
@@ -39,12 +41,11 @@ data class AsignacionErrores(
 
 /** ViewModel del perfil docente: unidades autorizadas, asignaciones, monitoreo e informes. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class DocenteViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val db = AppDatabase.getInstance(application)
-    private val sesion = SesionDataStore(application)
-    private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
-    private val repo = AprendizajeRepository(db, sesion)
+class DocenteViewModel(
+    private val unidadRepo: UnidadRepository,
+    private val repo: AprendizajeRepository,
+    private val usuarioDao: UsuarioDao
+) : ViewModel() {
 
     private val _docenteId = MutableStateFlow<Int?>(null)
 
@@ -175,7 +176,7 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
 
     fun cargarEstudiante(estudianteId: Int) {
         viewModelScope.launch {
-            _nombreEstudiante.value = db.usuarioDao().buscarPorId(estudianteId)?.nombre ?: ""
+            _nombreEstudiante.value = usuarioDao.buscarPorId(estudianteId)?.nombre ?: ""
         }
     }
 
@@ -194,6 +195,20 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
                 "No se pudo guardar la observación"
             }
             alTerminar(error)
+        }
+    }
+
+    /** Crea el ViewModel con sus dependencias reales (Room, DataStore y Retrofit). */
+    class Factory(private val application: Application) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val db = AppDatabase.getInstance(application)
+            val sesion = SesionDataStore(application)
+            return DocenteViewModel(
+                UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion),
+                AprendizajeRepository(db, sesion),
+                db.usuarioDao()
+            ) as T
         }
     }
 }

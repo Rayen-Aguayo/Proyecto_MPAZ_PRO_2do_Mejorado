@@ -37,13 +37,14 @@ fun UtpHomeScreen(
     authVm: AuthViewModel,
     utpVm: UtpViewModel,
     onNueva: () -> Unit,
-    onAbrir: (Int) -> Unit
+    onAbrir: (Int) -> Unit,
+    onPerfil: (() -> Unit)? = null
 ) {
     val usuario by authVm.usuario.collectAsState()
     val unidades by utpVm.unidades.collectAsState()
 
     Scaffold(
-        topBar = { Cabecera("Panel UTP", onSalir = { authVm.cerrarSesion() }) },
+        topBar = { Cabecera("Panel UTP", onSalir = { authVm.cerrarSesion() }, onPerfil = onPerfil) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onNueva,

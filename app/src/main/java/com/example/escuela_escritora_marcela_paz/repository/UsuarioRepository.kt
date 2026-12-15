@@ -4,6 +4,8 @@ import com.example.escuela_escritora_marcela_paz.data.local.dao.UsuarioDao
 import com.example.escuela_escritora_marcela_paz.data.remote.ApiClient
 import com.example.escuela_escritora_marcela_paz.data.remote.AuthApi
 import com.example.escuela_escritora_marcela_paz.data.remote.LoginRequest
+import com.example.escuela_escritora_marcela_paz.data.remote.PerfilRequest
+import com.example.escuela_escritora_marcela_paz.data.remote.RecuperarRequest
 import com.example.escuela_escritora_marcela_paz.data.remote.RegistroRequest
 import com.example.escuela_escritora_marcela_paz.entity.Usuario
 import com.example.escuela_escritora_marcela_paz.util.Cursos
@@ -57,6 +59,38 @@ class UsuarioRepository(
                 curso = if (rol == Roles.ESTUDIANTE) curso else null
             )
         )
+    }
+
+    /** Restablece la clave en el servidor. Lanza HttpException (404 si los datos no coinciden). */
+    suspend fun recuperarClave(username: String, nombre: String, nuevaClave: String) {
+        api.recuperar(RecuperarRequest(username.trim().lowercase(), nombre.trim(), nuevaClave))
+    }
+
+    /**
+     * Modifica el perfil en el servidor y actualiza la copia local (Room).
+     * Lanza HttpException (403 si la clave actual no es correcta).
+     */
+    suspend fun actualizarPerfil(
+        bearer: String,
+        nombre: String,
+        claveActual: String?,
+        claveNueva: String?
+    ): Usuario {
+        val r = api.actualizarPerfil(
+            bearer,
+            PerfilRequest(
+                nombre = nombre.trim(),
+                claveActual = claveActual?.takeIf { it.isNotBlank() },
+                claveNueva = claveNueva?.takeIf { it.isNotBlank() }
+            )
+        )
+        val base = dao.buscarPorId(r.id.toInt()) ?: Usuario(
+            id = r.id.toInt(), nombre = r.nombre, username = r.username,
+            sal = "", claveHash = "", rol = r.role, curso = r.curso
+        )
+        val actualizado = base.copy(nombre = r.nombre)
+        dao.guardar(actualizado)
+        return actualizado
     }
 
     // ---------- Local (Room): respaldo sin conexión ----------
