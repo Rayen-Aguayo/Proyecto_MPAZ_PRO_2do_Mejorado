@@ -1,6 +1,6 @@
 # MPAZ PRO 2.º – Aplicación móvil de apoyo didáctico (Segundo Básico)
 
-Proyecto de la asignatura **DSY1105 – Desarrollo de Aplicaciones Móviles** (Evaluación Parcial 3).
+Proyecto de la asignatura **DSY1105 – Desarrollo de Aplicaciones Móviles** (Evaluación Final Transversal).
 Contexto: **Escuela Escritora Marcela Paz** (San Bernardo). MVP Android que reemplaza guías impresas
 con unidades interactivas para las 4 asignaturas del nivel.
 
@@ -9,13 +9,31 @@ con unidades interactivas para las 4 asignaturas del nivel.
 - Rayén Aguayo Morales
 - Armando Rosselot
 
+## Entrega EFT: dónde está cada cosa
+
+| Elemento | Ubicación |
+|---|---|
+| App móvil (código fuente) | Este repositorio, carpeta `app/` |
+| Microservicios (código fuente) | `<ENLACE-REPO-BACKEND>` |
+| APK firmado | `release/app-release.apk` |
+| Llave de firma (`.jks`) | `mpaz-release.jks` (raíz del repositorio) |
+| Configuración de firma | `keystore.properties` y `app/build.gradle.kts` |
+| Pruebas unitarias | `app/src/test/` |
+| Planificación (Trello) | `<ENLACE-TABLERO-TRELLO>` |
+| Detalle de cambios de la entrega | `docs/CAMBIOS_EFT.md` |
+
+> El `.jks` y `keystore.properties` están incluidos en el repositorio porque la pauta del EFT lo exige.
+> Es una llave de uso académico, creada solo para esta entrega.
+
 ## Contenido
 
+0. [Entrega EFT: dónde está cada cosa](#entrega-eft-dónde-está-cada-cosa)
 1. [Cómo funciona](#cómo-funciona)
 2. [Funcionalidades por perfil](#funcionalidades-por-perfil)
 3. [Inicio rápido (de cero a la app funcionando)](#inicio-rápido-de-cero-a-la-app-funcionando)
 4. [Probar el backend con Postman](#probar-el-backend-con-postman)
 5. [Integración con los microservicios](#integración-con-los-microservicios)
+   - [Endpoints usados (propios y externos)](#endpoints-usados-propios-y-externos)
 6. [API externa (clima)](#api-externa-clima)
 7. [Pruebas unitarias](#pruebas-unitarias)
 8. [APK firmado](#apk-firmado)
@@ -67,6 +85,12 @@ App Android ──► api-gateway :9090 ──┬─► auth-service        :909
 - Rinde la **prueba final** según los intentos permitidos, con nota de 1,0 a 7,0 (60 % de exigencia).
 - Ve el **clima de San Bernardo** con un consejo para el recreo (API externa).
 
+### Cuenta (los tres perfiles)
+- **Registro e inicio de sesión** con JWT.
+- **Recuperar clave**: desde el login ("¿Olvidaste tu clave?") con usuario + nombre registrado + clave nueva.
+- **Modificar perfil**: botón *Perfil* en la barra superior; permite cambiar el nombre y, opcionalmente, la clave
+  (pide la clave actual).
+
 ### Reglas principales
 - Código OA con formato `OA 3`.
 - Una unidad solo pasa a revisión si tiene al menos un desafío y una pregunta de prueba final.
@@ -85,15 +109,15 @@ App Android ──► api-gateway :9090 ──┬─► auth-service        :909
 - Postman (para probar la API).
 
 ### Paso 1. Levantar el backend
-En la carpeta `MPAZ-Backend/MPAZ-Backend`:
+En la carpeta del backend (ver tabla *Entrega EFT*):
 
 1. Abrir PowerShell, entrar a la carpeta del backend y copiar `.env.example` como `.env`:
    ```
-   cd C:\Users\Rayen\Desktop\MPAZ-Backend\MPAZ-Backend
+   cd ruta\al\backend
    copy .env.example .env
    notepad .env
    ```
-   (Ajusta la ruta de `cd` a donde tengas el backend.) Se abre el Bloc de notas: completar y guardar con `Ctrl + S`:
+   (Ajusta la ruta de `cd` a donde hayas descargado el backend.) Se abre el Bloc de notas: completar y guardar con `Ctrl + S`:
    ```
    MYSQL_USER=mpaz
    MYSQL_PASSWORD=mpaz1234
@@ -450,6 +474,30 @@ Los repositorios envían y reciben datos del servidor y guardan una copia en **R
 (que observan `Flow`) se actualizan solas. El estudiante **no recibe la respuesta correcta**: la corrección
 de desafíos y de la prueba final la hace el backend.
 
+### Endpoints usados (propios y externos)
+
+Todos los propios pasan por el **api-gateway** (`http://10.0.2.2:9090/` desde el emulador).
+
+| Servicio | Método y ruta | Rol | Uso en la app |
+|---|---|---|---|
+| auth | `POST /auth/register` | público | Registro |
+| auth | `POST /auth/login` | público | Inicio de sesión (devuelve JWT) |
+| auth | `POST /auth/recuperar` | público | Recuperar clave (usuario + nombre + clave nueva) |
+| auth | `PUT /auth/perfil` | autenticado | Modificar nombre y/o clave |
+| auth | `GET /auth/estudiantes?curso=` | DOCENTE, UTP | Lista de estudiantes del curso |
+| unidad | `GET /unidades`, `GET /unidades/{id}` | autenticado | Consultar unidades |
+| unidad | `POST /unidades`, `PUT /unidades/{id}` | UTP | Crear y editar unidad |
+| unidad | `PATCH /unidades/{id}/estado` | UTP | Enviar a revisión, autorizar, deshabilitar |
+| unidad | `DELETE /unidades/{id}` | UTP | Eliminar unidad |
+| unidad | `GET/POST /unidades/{id}/preguntas`, `DELETE /unidades/{id}/preguntas/{preguntaId}` | autenticado / UTP | Desafíos y prueba final |
+| asignacion | `POST /asignaciones`, `DELETE /asignaciones/{id}` | DOCENTE | Asignar / quitar unidad a un curso |
+| asignacion | `GET /asignaciones/docente`, `GET /asignaciones/mias` | DOCENTE / ESTUDIANTE | Mis asignaciones |
+| evaluacion | `POST /desafios/{preguntaId}/resolver`, `GET /desafios/unidad/{unidadId}/avance` | ESTUDIANTE | Resolver desafíos y ver avance |
+| evaluacion | `POST /pruebas/{asignacionId}/intentos`, `GET /pruebas/{asignacionId}/mis-intentos` | ESTUDIANTE | Rendir la prueba final |
+| evaluacion | `GET /informes/estudiante/{estudianteId}/unidad/{unidadId}` | DOCENTE, UTP | Informe del estudiante |
+| evaluacion | `POST /observaciones`, `GET /observaciones` | DOCENTE / autenticado | Observaciones pedagógicas |
+| **Externa** | `GET https://api.open-meteo.com/v1/forecast` | — | Clima de San Bernardo (Retrofit, sin clave) |
+
 ## API externa (clima)
 
 El inicio del estudiante muestra el **clima de San Bernardo** con un consejo para el recreo.
@@ -461,38 +509,61 @@ Datos de [Open-Meteo](https://open-meteo.com) (gratis, sin clave): `GET https://
 
 ## Pruebas unitarias
 
+Se usan **JUnit 4**, **MockK** (mocks de repositorios, DAOs y sesión), **kotlinx-coroutines-test** y
+**MockWebServer**.
+
 ```
 ./gradlew testDebugUnitTest        # en Windows PowerShell: .\gradlew testDebugUnitTest
+./gradlew jacocoTestReport         # cobertura (HTML en app/build/reports/jacoco/jacocoTestReport/html/index.html)
+./gradlew verificarCobertura       # falla si la lógica (viewmodel, repository, util) queda bajo 80 %
 ```
-El reporte queda en `app/build/reports/tests/testDebugUnitTest/index.html`.
+El reporte de las pruebas queda en `app/build/reports/tests/testDebugUnitTest/index.html`.
+La cobertura se mide sobre las capas de lógica (`viewmodel`, `repository`, `util`); la interfaz Compose,
+las entidades y el código generado quedan fuera.
 
 | Archivo | Qué valida |
 |---|---|
-| `CalificacionTest`, `ValidadoresTest` | Nota 1,0–7,0 y reglas de los formularios |
+| `AuthViewModelTest` | Login, registro, recuperar clave y perfil: validaciones, estados y errores (repositorio y sesión mockeados) |
+| `UtpViewModelTest` | Formulario de unidad, normalización del OA, cambios de estado, preguntas e imagen |
+| `DocenteViewModelTest` | Sincronización, validación y guardado de asignaciones, observaciones e informes |
+| `EstudianteViewModelTest` | Clima (API externa), desafíos, rendir la prueba final, notificación y último intento |
+| `UsuarioRepositoryTest` | Normalización de datos, envío al servidor y copia local en Room (DAO y API mockeados) |
+| `UnidadRepositoryTest` | Reglas del flujo Borrador → Revisión → Autorizada y de edición |
+| `AprendizajeRepositoryTest` | Asignar unidades, sincronización, desafíos, corrección de la prueba (local y servidor) y observaciones |
+| `ErrorAppTest`, `PerfilRolTest` | Jerarquía de errores y de perfiles (herencia y polimorfismo) |
+| `CalificacionTest`, `ValidadoresTest`, `ValidadoresPerfilTest` | Nota 1,0–7,0 y reglas de los formularios |
 | `FechasTest`, `CursosRolesTest` | Rangos de fechas, cursos y roles |
 | `ErroresRedTest` | Mensajes para errores HTTP 401/403/409/5xx y falta de conexión |
-| `DescripcionClimaTest` | Traducción de los códigos de clima y redondeo |
-| `ClimaRepositoryTest` | Repositorio del clima con una API falsa (éxito y error) |
-| `MapeadoresRemotosTest` | De DTO del servidor a entidades Room |
-| `ApiMicroserviciosTest` | Cada cliente Retrofit contra un servidor simulado (MockWebServer): ruta, token, cuerpo y respuesta |
+| `DescripcionClimaTest`, `ClimaRepositoryTest` | Traducción del clima y repositorio con API falsa |
+| `MapeadoresRemotosTest`, `ApiMicroserviciosTest` | DTO → entidades Room y clientes Retrofit contra MockWebServer |
 
 Las pruebas también corren solas en cada push con GitHub Actions (`.github/workflows/pruebas.yml`).
 
 ## APK firmado
 
-1. Crear la llave (una sola vez):
-   ```
-   keytool -genkey -v -keystore mpaz-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mpaz
-   ```
-2. Copiar `keystore.properties.example` como `keystore.properties` y completar los datos
-   (el `.gitignore` deja fuera ese archivo y el `.jks`; **no se suben a GitHub**).
-3. Generar el APK:
-   ```
-   ./gradlew assembleRelease
-   ```
-   o desde Android Studio: *Build → Generate Signed App Bundle / APK…*
-4. El APK queda en `app/build/outputs/apk/release/app-release.apk`.
+**Ubicación de los archivos de firma (están en el repositorio, como pide la pauta):**
 
+| Archivo | Ruta |
+|---|---|
+| Llave de firma (`.jks`) | `mpaz-release.jks` (raíz del proyecto) |
+| Datos de la llave | `keystore.properties` (raíz; alias `mpaz`) |
+| Configuración de Gradle | `app/build.gradle.kts` → bloque `signingConfigs { create("release") }` |
+| **APK firmado** | `release/app-release.apk` |
+
+> Es una llave de uso académico creada para esta asignatura. En un proyecto real el `.jks` y las claves **no** se suben a GitHub.
+
+Para generar el APK:
+```
+./gradlew assembleRelease          # en Windows PowerShell: .\gradlew assembleRelease
+copy app\build\outputs\apk\release\app-release.apk release\app-release.apk
+```
+(o desde Android Studio: *Build → Generate Signed App Bundle / APK…* con `mpaz-release.jks`).
+
+Cómo funciona: `app/build.gradle.kts` lee `keystore.properties` y, si existe, asigna esa configuración
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) al tipo de compilación `release`. Comprobar la firma:
+```
+keytool -printcert -jarfile release/app-release.apk
+```
 > Si el archivo se llama `app-release-unsigned.apk`, falta `keystore.properties` y el APK **no está firmado**.
 
 ## Trabajo colaborativo (GitHub y Trello)
@@ -501,6 +572,17 @@ Las pruebas también corren solas en cada push con GitHub Actions (`.github/work
   revisado por el otro integrante.
 - Formato de commits: `feat:`, `fix:`, `test:` o `docs:`.
 - Tablero Trello con columnas *Por hacer / En curso / En revisión / Hecho* y una tarjeta por indicador de la evaluación.
+
+**Enlaces:**
+- Repositorio de la app: https://github.com/Rayen-Aguayo/Proyecto_MPAZ_PRO_2do_Mejorado
+- Repositorio del backend: `<ENLACE-REPO-BACKEND>`
+- Tablero Trello: `<ENLACE-TABLERO-TRELLO>`
+
+**Evidencia de trabajo por persona** (cada uno debe tener commits propios):
+```
+git shortlog -sn --all             # cantidad de commits por integrante
+git log --author="Rayén" --oneline # commits de un integrante
+```
 
 Flujo de trabajo:
 ```
@@ -545,7 +627,7 @@ git push -u origin feat/mi-cambio    # abrir Pull Request en GitHub
 
 ### Validaciones y animaciones
 - Validaciones visuales en cada campo (borde de error, ícono y mensaje), con la lógica en `util/Validadores.kt`.
-- Animaciones: botón con efecto al presionar, mensajes que aparecen y desaparecen, color animado al elegir
+- Animaciones: transiciones suaves entre pantallas (`NavHost`: fade + desplazamiento), botón con efecto al presionar, mensajes que aparecen y desaparecen, color animado al elegir
   alternativas y barras de progreso animadas.
 
 ### Recursos nativos
@@ -561,14 +643,27 @@ data/
 entity/             Usuario, Unidad, Pregunta, Asignacion, IntentoPrueba, Observacion, ...
 repository/         UsuarioRepository, UnidadRepository, AprendizajeRepository, ClimaRepository
 session/            SesionDataStore (DataStore)
-util/               Validadores, EstadoUnidad, Calificacion, Fechas, Cursos, Roles, ErroresRed, ...
-viewmodel/          AuthViewModel, UtpViewModel, DocenteViewModel, EstudianteViewModel
+util/               Validadores, EstadoUnidad, Calificacion, Fechas, Cursos, Roles, PerfilRol, ErrorApp, ErroresRed, ...
+viewmodel/          BaseViewModel, AuthViewModel, UtpViewModel, DocenteViewModel, EstudianteViewModel
 ui/
   components/       botones, campos, selector de fecha, audio, tarjeta del clima, revisión de respuestas
   navigation/       AppNavGraph y Rutas (Navigation Compose)
   screens/          auth, utp, docente, estudiante
   theme/            colores por asignatura
 ```
+
+### Programación orientada a objetos
+- **Herencia y polimorfismo de perfiles**: `PerfilRol` (clase abstracta) y sus subclases `PerfilUtp`,
+  `PerfilDocente` y `PerfilEstudiante` sobrescriben la ruta de inicio, el resumen y los permisos.
+  `Roles.etiqueta()` y `Rutas.home()` delegan en esa jerarquía.
+- **Herencia en ViewModels**: `AuthViewModel` extiende `BaseViewModel`, que aporta el estado de carga
+  y `lanzarConCarga { }`.
+- **Excepciones específicas**: `ErrorApp` (clase sellada) con `SinConexion`, `CredencialesInvalidas`,
+  `DatosNoCoinciden`, `ClaveActualIncorrecta`, `UsuarioExistente`, `ErrorServidor` y `Desconocido`.
+  El ViewModel las distingue con `when` y muestra un mensaje distinto en pantalla para cada una.
+- **Inyección de dependencias manual**: los cuatro ViewModels (`AuthViewModel`, `UtpViewModel`,
+  `DocenteViewModel`, `EstudianteViewModel`) reciben sus repositorios por constructor y cada uno trae su
+  `Factory` con las dependencias reales; por eso se pueden probar con mocks (MockK).
 
 ### Modelo de datos local (Room)
 | Tabla | Para qué sirve |
@@ -584,5 +679,8 @@ ui/
 ### Herramientas
 Kotlin · Jetpack Compose · Material 3 · Room · DataStore · Navigation Compose · Retrofit · OkHttp · MockWebServer ·
 Docker · Spring (microservicios) · MySQL · Postman · GitHub · GitHub Actions · Trello
+
+
+
 
 
