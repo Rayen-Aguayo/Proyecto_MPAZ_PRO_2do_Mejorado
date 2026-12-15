@@ -21,7 +21,8 @@ local.properties
 
 build/
 
-# Firma del APK: nunca subir la llave ni sus claves
-keystore.properties
-*.jks
+# Firma del APK: la pauta del EFT pide dejar el .jks y su configuración en el repositorio
+# (mpaz-release.jks + keystore.properties). Es una llave de uso académico; en un proyecto real
+# NO se suben. Los demás keystores quedan fuera:
 *.keystore
+!mpaz-release.jks

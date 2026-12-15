@@ -1,7 +1,8 @@
 package com.example.escuela_escritora_marcela_paz.viewmodel
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.escuela_escritora_marcela_paz.data.local.AppDatabase
 import com.example.escuela_escritora_marcela_paz.entity.Asignacion
@@ -34,13 +35,13 @@ import kotlinx.coroutines.launch
 
 /** ViewModel del perfil estudiante: solo ve lo que su docente asignó a su curso. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class EstudianteViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val db = AppDatabase.getInstance(application)
-    private val sesion = SesionDataStore(application)
-    private val unidadRepo = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
-    private val repo = AprendizajeRepository(db, sesion)
-    private val climaRepo = ClimaRepository()
+class EstudianteViewModel(
+    private val unidadRepo: UnidadRepository,
+    private val repo: AprendizajeRepository,
+    private val climaRepo: ClimaRepository,
+    /** Muestra una notificación local (título, mensaje). En las pruebas no hace nada. */
+    private val notificar: (String, String) -> Unit = { _, _ -> }
+) : ViewModel() {
 
     private val _usuario = MutableStateFlow<Usuario?>(null)
 
@@ -142,11 +143,7 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
                 if (asignacion.permitirVerRespuestas) {
                     _revision.value = repo.revision(asignacion.unidadId, r.intentoId)
                 }
-                Notificaciones.mostrar(
-                    getApplication(),
-                    "Prueba terminada",
-                    "Tu nota fue ${Calificacion.formatear(r.nota)}"
-                )
+                notificar("Prueba terminada", "Tu nota fue ${Calificacion.formatear(r.nota)}")
             }
             _resultado.value = r
         }
@@ -161,6 +158,21 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
             if (asignacion.permitirVerRespuestas) {
                 _revision.value = repo.revision(asignacion.unidadId, ultimo.id)
             }
+        }
+    }
+
+    /** Crea el ViewModel con sus dependencias reales (Room, DataStore, Retrofit y notificaciones). */
+    class Factory(private val application: Application) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val db = AppDatabase.getInstance(application)
+            val sesion = SesionDataStore(application)
+            return EstudianteViewModel(
+                UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion),
+                AprendizajeRepository(db, sesion),
+                ClimaRepository(),
+                notificar = { titulo, mensaje -> Notificaciones.mostrar(application, titulo, mensaje) }
+            ) as T
         }
     }
 }

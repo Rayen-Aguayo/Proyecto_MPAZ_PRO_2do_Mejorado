@@ -33,7 +33,8 @@ import com.example.escuela_escritora_marcela_paz.viewmodel.EstudianteViewModel
 fun EstudianteHomeScreen(
     authVm: AuthViewModel,
     estVm: EstudianteViewModel,
-    onAbrir: (Int) -> Unit
+    onAbrir: (Int) -> Unit,
+    onPerfil: (() -> Unit)? = null
 ) {
     SolicitarPermisoNotificaciones()
 
@@ -46,7 +47,7 @@ fun EstudianteHomeScreen(
     LaunchedEffect(usuario) { usuario?.let { estVm.iniciar(it) } }
 
     Scaffold(
-        topBar = { Cabecera("Mis asignaturas", onSalir = { authVm.cerrarSesion() }) }
+        topBar = { Cabecera("Mis asignaturas", onSalir = { authVm.cerrarSesion() }, onPerfil = onPerfil) }
     ) { padding ->
         Column(
             modifier = Modifier

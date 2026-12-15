@@ -29,7 +29,11 @@ import com.example.escuela_escritora_marcela_paz.ui.components.SolicitarPermisoN
 import com.example.escuela_escritora_marcela_paz.viewmodel.AuthViewModel
 
 @Composable
-fun LoginScreen(authVm: AuthViewModel, onIrRegistro: () -> Unit) {
+fun LoginScreen(
+    authVm: AuthViewModel,
+    onIrRegistro: () -> Unit,
+    onIrRecuperar: () -> Unit = {}
+) {
     SolicitarPermisoNotificaciones()
 
     val errores by authVm.errores.collectAsState()
@@ -83,6 +87,7 @@ fun LoginScreen(authVm: AuthViewModel, onIrRegistro: () -> Unit) {
             onClick = { authVm.login(username, clave) },
             cargando = cargando
         )
+        TextButton(onClick = onIrRecuperar) { Text("¿Olvidaste tu clave?") }
         TextButton(onClick = onIrRegistro) { Text("Crear una cuenta") }
     }
 }

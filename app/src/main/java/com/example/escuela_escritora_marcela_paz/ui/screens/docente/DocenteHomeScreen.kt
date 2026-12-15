@@ -45,7 +45,8 @@ fun DocenteHomeScreen(
     authVm: AuthViewModel,
     docVm: DocenteViewModel,
     onAsignar: (Int) -> Unit,
-    onAbrirAsignacion: (Int) -> Unit
+    onAbrirAsignacion: (Int) -> Unit,
+    onPerfil: (() -> Unit)? = null
 ) {
     val usuario by authVm.usuario.collectAsState()
     val autorizadas by docVm.autorizadas.collectAsState()
@@ -61,7 +62,7 @@ fun DocenteHomeScreen(
     Scaffold(
         topBar = {
             Column {
-                Cabecera("Docente: ${usuario?.nombre ?: ""}", onSalir = { authVm.cerrarSesion() })
+                Cabecera("Panel docente", onSalir = { authVm.cerrarSesion() }, onPerfil = onPerfil)
                 TabRow(selectedTabIndex = pestana) {
                     titulos.forEachIndexed { i, titulo ->
                         Tab(

@@ -1,10 +1,12 @@
 package com.example.escuela_escritora_marcela_paz.ui.navigation
 
-import com.example.escuela_escritora_marcela_paz.util.Roles
+import com.example.escuela_escritora_marcela_paz.util.PerfilRol
 
 object Rutas {
     const val LOGIN = "login"
     const val REGISTRO = "registro"
+    const val RECUPERAR = "recuperar"
+    const val PERFIL = "perfil"
 
     // UTP
     const val UTP_HOME = "utp/home"
@@ -31,10 +33,6 @@ object Rutas {
     fun estudianteUnidad(asignacionId: Int) = "estudiante/unidad/$asignacionId"
     fun estudiantePrueba(asignacionId: Int) = "estudiante/prueba/$asignacionId"
 
-    fun home(rol: String): String = when (rol) {
-        Roles.UTP -> UTP_HOME
-        Roles.DOCENTE -> DOCENTE_HOME
-        else -> ESTUDIANTE_HOME
-    }
+    fun home(rol: String): String = PerfilRol.desde(rol).rutaInicio
 }
 

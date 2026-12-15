@@ -2,7 +2,8 @@ package com.example.escuela_escritora_marcela_paz.viewmodel
 
 import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.escuela_escritora_marcela_paz.data.local.AppDatabase
 import com.example.escuela_escritora_marcela_paz.entity.Pregunta
@@ -69,11 +70,15 @@ data class PreguntaErrores(
 }
 
 /** ViewModel del perfil UTP: unidades, preguntas y cambios de estado. */
-class UtpViewModel(application: Application) : AndroidViewModel(application) {
+class UtpViewModel(
+    private val repositorio: UnidadRepository,
+    /** Copia la imagen elegida al almacenamiento interno y devuelve su ruta (null si falla). */
+    private val copiarImagen: suspend (Uri) -> String? = { null }
+) : ViewModel() {
 
-    private val db = AppDatabase.getInstance(application)
-    private val sesion = SesionDataStore(application)
-    private val repositorio = UnidadRepository(db.unidadDao(), db.preguntaDao(), sesion)
+    // Mensaje de error / aviso. Se declara antes del init porque sincronizar() lo usa.
+    private val _mensaje = MutableStateFlow<String?>(null)
+    val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
 
     val unidades: StateFlow<List<Unidad>> = repositorio.todas
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -142,7 +147,7 @@ class UtpViewModel(application: Application) : AndroidViewModel(application) {
 
     fun elegirImagen(uri: Uri) {
         viewModelScope.launch {
-            val ruta = withContext(Dispatchers.IO) { Imagenes.copiarAInterno(getApplication(), uri) }
+            val ruta = copiarImagen(uri)
             if (ruta != null) {
                 actualizar { it.copy(imagenUri = ruta) }
             } else {
@@ -198,9 +203,6 @@ class UtpViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ---------- Estado y preguntas (pantalla de detalle) ----------
-    private val _mensaje = MutableStateFlow<String?>(null)
-    val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
-
     fun limpiarMensaje() {
         _mensaje.value = null
     }
@@ -252,6 +254,18 @@ class UtpViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) {
                 "No se pudo eliminar la pregunta"
             }
+        }
+    }
+
+    /** Crea el ViewModel con sus dependencias reales (Room, DataStore y Retrofit). */
+    class Factory(private val application: Application) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            val db = AppDatabase.getInstance(application)
+            val repo = UnidadRepository(db.unidadDao(), db.preguntaDao(), SesionDataStore(application))
+            return UtpViewModel(repo) { uri ->
+                withContext(Dispatchers.IO) { Imagenes.copiarAInterno(application, uri) }
+            } as T
         }
     }
 }

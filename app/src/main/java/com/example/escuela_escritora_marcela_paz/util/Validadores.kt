@@ -30,6 +30,12 @@ object Validadores {
         else -> null
     }
 
+    /** Clave nueva opcional (perfil): si está vacía no se cambia la clave. */
+    fun claveNuevaOpcional(valor: String): String? = if (valor.isBlank()) null else clave(valor)
+
+    fun claveActual(valor: String): String? =
+        if (valor.isBlank()) "Ingresa tu clave actual para cambiarla" else null
+
     fun rol(valor: String): String? =
         if (valor !in Roles.todos) "Selecciona un perfil" else null
 

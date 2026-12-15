@@ -6,9 +6,6 @@ object Roles {
     const val ESTUDIANTE = "ESTUDIANTE"
     val todos = listOf(UTP, DOCENTE, ESTUDIANTE)
 
-    fun etiqueta(rol: String): String = when (rol) {
-        UTP -> "Jefatura UTP"
-        DOCENTE -> "Docente"
-        else -> "Estudiante"
-    }
+    /** Delegado en la jerarquía [PerfilRol] (polimorfismo). */
+    fun etiqueta(rol: String): String = PerfilRol.desde(rol).etiqueta
 }
